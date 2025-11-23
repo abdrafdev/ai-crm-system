@@ -1,0 +1,146 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider          = "postgresql"
+  url               = env("DATABASE_URL")
+  shadowDatabaseUrl = env("DATABASE_URL") // Fixes P3014 when user cannot create DB
+}
+
+model User {
+  id           String   @id @default(uuid())
+  name         String
+  email        String   @unique
+  passwordHash String   @map("password_hash")
+  role         String   @default("agent") // admin, agent, sales, support, viewer
+  createdAt    DateTime @default(now()) @map("created_at")
+  lastLogin    DateTime? @map("last_login")
+  
+  assignedLeads  Lead[]   @relation("AssignedLeads")
+  assignedTickets Ticket[] @relation("AssignedTickets")
+  
+  @@map("users")
+}
+
+model Lead {
+  id          String   @id @default(uuid())
+  name        String?
+  phone       String
+  email       String?
+  company     String?
+  score       String   @default("LOW") // HIGH, MEDIUM, LOW
+  interest    String?
+  budget      Float?
+  urgency     String?
+  assignedTo  String?  @map("assigned_to")
+  status      String   @default("NEW") // NEW, CONTACTED, QUALIFIED, CONVERTED, LOST
+  source      String   // whatsapp, website, webapp
+  odooLeadId  String?  @map("odoo_lead_id")
+  odooDealId  String?  @map("odoo_deal_id")
+  createdAt   DateTime @default(now()) @map("created_at")
+  
+  assignedUser User?   @relation("AssignedLeads", fields: [assignedTo], references: [id])
+  
+  @@map("leads")
+}
+
+model Ticket {
+  id            String   @id @default(uuid())
+  customerName  String?  @map("customer_name")
+  phone         String
+  email         String?
+  issue         String
+  description   String?
+  status        String   @default("OPEN") // OPEN, IN_PROGRESS, RESOLVED, CLOSED
+  priority      String   @default("MEDIUM") // LOW, MEDIUM, HIGH, URGENT
+  category      String?
+  assignedTo    String?  @map("assigned_to")
+  odooTicketId  String?  @map("odoo_ticket_id")
+  resolutionTime Int?    @map("resolution_time")
+  createdAt     DateTime @default(now()) @map("created_at")
+  resolvedAt    DateTime? @map("resolved_at")
+  
+  assignedUser User?    @relation("AssignedTickets", fields: [assignedTo], references: [id])
+  
+  @@map("tickets")
+}
+
+model Conversation {
+  id            String   @id @default(uuid())
+  customerPhone String   @map("customer_phone")
+  customerName  String?  @map("customer_name")
+  channel       String   // whatsapp, website, webapp
+  language      String   @default("en")
+  status        String   @default("ACTIVE") // ACTIVE, CLOSED
+  assignedAgent String?  @map("assigned_agent")
+  startedAt     DateTime @default(now()) @map("started_at")
+  endedAt       DateTime? @map("ended_at")
+  
+  messages Message[]
+  
+  @@map("conversations")
+}
+
+model Message {
+  id             String   @id @default(uuid())
+  conversationId String   @map("conversation_id")
+  phone          String
+  senderType     String   @map("sender_type") // customer, ai, agent
+  message        String   @db.Text
+  channel        String
+  language       String   @default("en")
+  intent         String?
+  sentiment      String?
+  createdAt      DateTime @default(now()) @map("created_at")
+  
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  
+  @@map("messages")
+}
+
+model KnowledgeBase {
+  id          String   @id @default(uuid())
+  question    String   @db.Text
+  answer      String   @db.Text
+  category    String?
+  language    String   @default("en")
+  views       Int      @default(0)
+  lastUpdated DateTime @default(now()) @map("last_updated")
+  
+  @@map("knowledge_base")
+}
+
+model Setting {
+  id        String   @id @default(uuid())
+  key       String   @unique
+  value     String   @db.Text
+  category  String?
+  updatedBy String?  @map("updated_by")
+  updatedAt DateTime @default(now()) @map("updated_at")
+  
+  @@map("settings")
+}
+
+model Integration {
+  id                  String   @id @default(uuid())
+  type                String   // whatsapp, odoo, email
+  credentialsEncrypted String  @map("credentials_encrypted") @db.Text
+  status              String   @default("ACTIVE")
+  lastSynced          DateTime? @map("last_synced")
+  
+  @@map("integrations")
+}
+
+model Notification {
+  id        String   @id @default(uuid())
+  type      String   // email, whatsapp
+  recipient String
+  message   String   @db.Text
+  channel   String
+  status    String   @default("PENDING") // PENDING, SENT, FAILED
+  sentAt    DateTime? @map("sent_at")
+  createdAt DateTime @default(now()) @map("created_at")
+  
+  @@map("notifications")
+}
