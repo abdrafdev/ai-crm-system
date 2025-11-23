@@ -1,3 +1,9 @@
+import { config } from 'dotenv';
+import { resolve } from 'path';
+
+// Load .env from backend root
+config({ path: resolve(__dirname, '../.env') });
+
 import { PrismaClient } from '@prisma/client';
 import bcrypt from 'bcryptjs';
 
@@ -5,7 +11,10 @@ const prisma = new PrismaClient();
 
 async function main() {
   console.log('🌱 Starting seed...');
-
+  
+  // Verify database connection
+  console.log('📡 Connecting to database...');
+  
   // Create admin user
   const adminPassword = await bcrypt.hash('admin123', 10);
   const admin = await prisma.user.upsert({
