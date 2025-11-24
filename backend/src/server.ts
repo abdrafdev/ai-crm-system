@@ -8,6 +8,9 @@ import cookieParser from 'cookie-parser';
 // Import routes
 import authRoutes from './routes/authRoutes';
 import userRoutes from './routes/userRoutes';
+import leadRoutes from './routes/leadRoutes';
+import ticketRoutes from './routes/ticketRoutes';
+import conversationRoutes from './routes/conversationRoutes';
 
 // Import middleware
 import { errorHandler } from './middleware/errorHandler';
@@ -26,7 +29,7 @@ app.use(express.urlencoded({ extended: true }));
 app.use(cookieParser());
 app.use(morgan('dev'));
 
-// Routes
+// Root route
 app.get('/', (req, res) => {
   res.json({
     message: 'AI CRM System API',
@@ -35,20 +38,29 @@ app.get('/', (req, res) => {
     endpoints: {
       auth: '/api/auth',
       users: '/api/users',
+      leads: '/api/leads',
+      tickets: '/api/tickets',
+      conversations: '/api/conversations',
     },
   });
 });
 
 // Health check
 app.get('/health', (req, res) => {
-  res.json({ status: 'OK', timestamp: new Date().toISOString() });
+  res.json({
+    status: 'OK',
+    timestamp: new Date().toISOString(),
+  });
 });
 
 // API Routes
 app.use('/api/auth', authRoutes);
 app.use('/api/users', userRoutes);
+app.use('/api/leads', leadRoutes);
+app.use('/api/tickets', ticketRoutes);
+app.use('/api/conversations', conversationRoutes);
 
-// 404 handler
+// 404 Handler
 app.use((req, res) => {
   res.status(404).json({
     success: false,
@@ -56,13 +68,13 @@ app.use((req, res) => {
   });
 });
 
-// Error handler (must be last)
+// Global Error Handler
 app.use(errorHandler);
 
-// Start server
+// Start Server
 app.listen(PORT, () => {
-  logger.info(`Server running on http://localhost:${PORT}`);
-  console.log(`Server running on http://localhost:${PORT}`);
+  logger.info(`🚀 Server running on http://localhost:${PORT}`);
+  console.log(`🚀 Server running on http://localhost:${PORT}`);
 });
 
 export default app;
