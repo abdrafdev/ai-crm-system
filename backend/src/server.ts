@@ -11,6 +11,8 @@ import userRoutes from './routes/userRoutes';
 import leadRoutes from './routes/leadRoutes';
 import ticketRoutes from './routes/ticketRoutes';
 import conversationRoutes from './routes/conversationRoutes';
+import knowledgeBaseRoutes from './routes/knowledgeBaseRoutes';
+import whatsappRoutes from './routes/whatsappRoutes';
 
 // Import middleware
 import { errorHandler } from './middleware/errorHandler';
@@ -41,6 +43,8 @@ app.get('/', (req, res) => {
       leads: '/api/leads',
       tickets: '/api/tickets',
       conversations: '/api/conversations',
+      knowledge: '/api/knowledge',
+      whatsapp: '/api/whatsapp',
     },
   });
 });
@@ -59,6 +63,8 @@ app.use('/api/users', userRoutes);
 app.use('/api/leads', leadRoutes);
 app.use('/api/tickets', ticketRoutes);
 app.use('/api/conversations', conversationRoutes);
+app.use('/api/knowledge', knowledgeBaseRoutes);
+app.use('/api/whatsapp', whatsappRoutes);
 
 // 404 Handler
 app.use((req, res) => {
@@ -75,6 +81,7 @@ app.use(errorHandler);
 app.listen(PORT, () => {
   logger.info(`🚀 Server running on http://localhost:${PORT}`);
   console.log(`🚀 Server running on http://localhost:${PORT}`);
+  console.log(`📱 WhatsApp Webhook: http://localhost:${PORT}/api/whatsapp/webhook`);
 });
 
 export default app;
