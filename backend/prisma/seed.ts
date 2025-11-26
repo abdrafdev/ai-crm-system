@@ -1,20 +1,50 @@
 import { config } from 'dotenv';
 import { resolve } from 'path';
+import { PrismaClient } from '@prisma/client';
+import bcrypt from 'bcryptjs';
 
 // Load .env from backend root
 config({ path: resolve(__dirname, '../.env') });
 
-import { PrismaClient } from '@prisma/client';
-import bcrypt from 'bcryptjs';
-
 const prisma = new PrismaClient();
+
+// FAQ data
+const faqs = [
+  {
+    question: 'What are your business hours?',
+    answer: 'We are available 24/7 through our AI assistant. Our human team is available Monday-Friday, 9 AM - 6 PM.',
+    category: 'general',
+    language: 'en',
+  },
+  {
+    question: 'How can I contact support?',
+    answer: 'You can contact support via WhatsApp, our website chat, or email at support@example.com.',
+    category: 'support',
+    language: 'en',
+  },
+  {
+    question: 'What products do you offer?',
+    answer: 'We offer a range of AI-powered CRM solutions including lead management, ticket systems, and automated customer engagement.',
+    category: 'sales',
+    language: 'en',
+  },
+  {
+    question: 'How much does it cost?',
+    answer: 'Our pricing starts at $99/month for the basic plan. Contact our sales team for enterprise pricing.',
+    category: 'sales',
+    language: 'en',
+  },
+  {
+    question: 'Do you offer a free trial?',
+    answer: 'Yes! We offer a 14-day free trial with full access to all features. No credit card required.',
+    category: 'sales',
+    language: 'en',
+  },
+];
 
 async function main() {
   console.log('🌱 Starting seed...');
-  
-  // Verify database connection
-  console.log('📡 Connecting to database...');
-  
+
   // Create admin user
   const adminPassword = await bcrypt.hash('admin123', 10);
   const admin = await prisma.user.upsert({
@@ -27,7 +57,6 @@ async function main() {
       role: 'admin',
     },
   });
-
   console.log('✅ Admin user created:', admin.email);
 
   // Create sales agent
@@ -42,7 +71,6 @@ async function main() {
       role: 'sales',
     },
   });
-
   console.log('✅ Sales agent created:', sales.email);
 
   // Create support agent
@@ -57,20 +85,14 @@ async function main() {
       role: 'support',
     },
   });
-
   console.log('✅ Support agent created:', support.email);
 
-  // Create sample FAQ
-  await prisma.knowledgeBase.create({
-    data: {
-      question: 'What are your business hours?',
-      answer: 'We are available 24/7 through our AI assistant.',
-      category: 'general',
-      language: 'en',
-    },
+  // Insert all FAQs at once, skipping duplicates
+  await prisma.knowledgeBase.createMany({
+    data: faqs,
+    skipDuplicates: true,
   });
-
-  console.log('✅ Sample FAQ created');
+  console.log('✅ All FAQs created');
 
   console.log('🎉 Seed completed successfully!');
 }
