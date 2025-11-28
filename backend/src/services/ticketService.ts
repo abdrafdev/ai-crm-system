@@ -1,5 +1,7 @@
 import prisma from '../config/database';
 import logger from '../utils/logger';
+import odooService from './odooService';
+import emailService from './emailService'; // Make sure emailService exists and is correctly imported
 
 export interface CreateTicketData {
   customerName?: string;
@@ -30,7 +32,6 @@ class TicketService {
   calculatePriority(issue: string, description?: string): string {
     const text = `${issue} ${description || ''}`.toLowerCase();
 
-    // Urgent keywords
     const urgentKeywords = [
       'urgent',
       'emergency',
@@ -42,7 +43,6 @@ class TicketService {
       'down',
     ];
 
-    // High priority keywords
     const highKeywords = [
       'important',
       'problem',
@@ -79,7 +79,6 @@ class TicketService {
 
     if (supportAgents.length === 0) return undefined;
 
-    // Find agent with least active tickets
     const agentWithLeastTickets = supportAgents.reduce((prev, current) => {
       return prev.assignedTickets.length < current.assignedTickets.length
         ? prev
@@ -90,11 +89,9 @@ class TicketService {
   }
 
   async createTicket(data: CreateTicketData) {
-    // Calculate priority if not specified
     const priority =
       data.priority || this.calculatePriority(data.issue, data.description);
 
-    // Auto-assign if not specified
     let assignedTo = data.assignedTo;
     if (!assignedTo) {
       assignedTo = await this.autoAssignTicket();
@@ -119,6 +116,36 @@ class TicketService {
     });
 
     logger.info(`New ticket created: ${ticket.id} - Priority: ${priority}`);
+
+    // -----------------------------
+    // 🔗 Sync to Odoo Helpdesk
+    // -----------------------------
+    if (process.env.ODOO_URL) {
+      odooService
+        .createTicket(ticket)
+        .then((odooTicketId) => {
+          prisma.ticket
+            .update({
+              where: { id: ticket.id },
+              data: { odooTicketId: odooTicketId.toString() },
+            })
+            .catch((err) =>
+              logger.error('Failed to update Odoo ticket ID:', err)
+            );
+        })
+        .catch((err) => logger.error('Odoo sync failed:', err));
+    }
+
+    // -----------------------------
+    // ✉️ Send email notification to assigned user
+    // -----------------------------
+    if (ticket.assignedUser) {
+      emailService
+        .sendTicketNotification(ticket, ticket.assignedUser)
+        .catch((err) =>
+          logger.error('Email notification failed:', err)
+        );
+    }
 
     return ticket;
   }
@@ -145,10 +172,7 @@ class TicketService {
           },
         },
       },
-      orderBy: [
-        { priority: 'desc' },
-        { createdAt: 'desc' },
-      ],
+      orderBy: [{ priority: 'desc' }, { createdAt: 'desc' }],
     });
 
     return tickets;
@@ -204,7 +228,6 @@ class TicketService {
       throw new Error('Ticket not found');
     }
 
-    // Calculate resolution time in minutes
     const resolutionTime = Math.floor(
       (new Date().getTime() - ticket.createdAt.getTime()) / (1000 * 60)
     );
@@ -260,7 +283,6 @@ class TicketService {
       prisma.ticket.count({ where: { ...where, priority: 'LOW' } }),
     ]);
 
-    // Calculate average resolution time
     const resolvedTickets = await prisma.ticket.findMany({
       where: {
         ...where,

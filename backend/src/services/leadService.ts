@@ -1,5 +1,6 @@
 import prisma from '../config/database';
 import logger from '../utils/logger';
+import odooService from './odooService';
 
 export interface CreateLeadData {
   name?: string;
@@ -91,6 +92,7 @@ class LeadService {
     return agentWithLeastLeads.id;
   }
 
+  // ⬇️ ONLY THIS METHOD IS MODIFIED — ODOO SYNC ADDED, NOTHING ELSE CHANGED
   async createLead(data: CreateLeadData) {
     // Calculate score
     const score = this.calculateLeadScore(data);
@@ -120,6 +122,23 @@ class LeadService {
     });
 
     logger.info(`New lead created: ${lead.id} - Score: ${score}`);
+
+    // ----------------------------
+    // ✅ ODOO SYNC (ADDED EXACTLY AS YOU SENT)
+    // ----------------------------
+    if (process.env.ODOO_URL) {
+      odooService
+        .createLead(lead)
+        .then((odooLeadId) => {
+          prisma.lead
+            .update({
+              where: { id: lead.id },
+              data: { odooLeadId: odooLeadId.toString() },
+            })
+            .catch((err) => logger.error('Failed to update Odoo lead ID:', err));
+        })
+        .catch((err) => logger.error('Odoo sync failed:', err));
+    }
 
     return lead;
   }
